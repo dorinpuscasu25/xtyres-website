@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useContext, useState } from 'react';
+import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
 type Locale = 'ro' | 'ru';
 const translations = {
   ro: {
@@ -260,6 +260,7 @@ interface I18nContextType {
 const I18nContext = createContext<I18nContextType | undefined>(undefined);
 export function TranslationProvider({ children }: {children: ReactNode;}) {
   const [locale, setLocale] = useState<Locale>('ro');
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const t = (key: string, params?: Record<string, string | number>) => {
     let text =
     translations[locale][key as keyof (typeof translations)['ro']] || key;

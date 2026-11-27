@@ -39,7 +39,6 @@ export function ProductDetailPage({
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [reviewName, setReviewName] = useState('');
-  const [reviewEmail, setReviewEmail] = useState('');
   const [reviewText, setReviewText] = useState('');
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const productKey = productSlug ?? productId;
@@ -101,13 +100,11 @@ export function ProductDetailPage({
     if (!reviewName || !reviewText || !product) return;
     addReview(product.id, {
       name: reviewName,
-      email: reviewEmail,
       rating,
       text: reviewText
     });
     setReviewSubmitted(true);
     setReviewName('');
-    setReviewEmail('');
     setReviewText('');
     setRating(5);
     setTimeout(() => setReviewSubmitted(false), 3000);
@@ -346,11 +343,11 @@ export function ProductDetailPage({
             <div className="max-w-3xl">
                 <div className="bg-slate-50 p-6 rounded-xl border border-slate-100 mb-10">
                   <h3 className="font-heading font-bold text-lg text-slate-900 uppercase tracking-wide mb-4">
-                    Adaugă o recenzie
+                    Previzualizează o recenzie locală
                   </h3>
                   {reviewSubmitted ?
                 <div className="bg-green-100 text-green-700 p-4 rounded-md font-medium">
-                      Recenzia ta a fost adăugată cu succes! Îți mulțumim.
+                      Previzualizare locală. Recenzia nu a fost trimisă sau publicată și dispare la reîncărcarea paginii.
                     </div> :
 
                 <form onSubmit={submitReview} className="space-y-4">
@@ -380,13 +377,7 @@ export function ProductDetailPage({
                         <input
                       value={reviewName}
                       onChange={(e) => setReviewName(e.target.value)}
-                      placeholder="Nume"
-                      className="w-full px-4 py-3 rounded-md border border-slate-200 bg-white" />
-                    
-                        <input
-                      value={reviewEmail}
-                      onChange={(e) => setReviewEmail(e.target.value)}
-                      placeholder="Email"
+                      placeholder="Pseudonim (evită date personale)"
                       className="w-full px-4 py-3 rounded-md border border-slate-200 bg-white" />
                     
                       </div>
@@ -398,7 +389,7 @@ export function ProductDetailPage({
                     className="w-full px-4 py-3 rounded-md border border-slate-200 bg-white resize-none">
                   </textarea>
                       <button className="px-6 py-3 bg-slate-900 text-white rounded-md font-bold uppercase text-sm">
-                        Trimite
+                        Previzualizează
                       </button>
                     </form>
                 }

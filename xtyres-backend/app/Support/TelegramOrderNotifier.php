@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Order;
-use App\Models\OrderItem;
 use Illuminate\Support\Facades\Log;
 use Telegram\Bot\Api;
 use Telegram\Bot\Exceptions\TelegramResponseException;
@@ -12,10 +11,6 @@ use Throwable;
 
 class TelegramOrderNotifier
 {
-    private const BOT_TOKEN = '9165960060:AAFHw7b2p6wnuLgQ9v0eFcuQ-ROLpttxvko';
-
-    private const CHAT_ID = '-583530233';
-
     private const CONNECT_TIMEOUT_SECONDS = 10;
 
     private const REQUEST_TIMEOUT_SECONDS = 10;
@@ -24,7 +19,9 @@ class TelegramOrderNotifier
 
     public function sendNewOrderNotification(Order $order): void
     {
-        $order = $order->loadMissing('items');
+        if (! config('services.telegram.enabled') || ! config('services.telegram.bot_token') || ! config('services.telegram.chat_id')) {
+            return;
+        }
         $payload = $this->payload($order);
 
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
@@ -34,7 +31,7 @@ class TelegramOrderNotifier
                 Log::info('Telegram notification sent.', [
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
-                    'chat_id' => self::CHAT_ID,
+                    'chat_id' => config('services.telegram.chat_id'),
                     'telegram_message_id' => $message->messageId,
                 ]);
 
@@ -47,10 +44,8 @@ class TelegramOrderNotifier
                 Log::error('Telegram notification failed.', [
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
-                    'chat_id' => self::CHAT_ID,
+                    'chat_id' => config('services.telegram.chat_id'),
                     'status' => $exception->getHttpStatusCode(),
-                    'body' => $exception->getRawResponse(),
-                    'message' => $exception->getMessage(),
                 ]);
 
                 return;
@@ -62,11 +57,9 @@ class TelegramOrderNotifier
                 Log::error('Telegram notification exception.', [
                     'order_id' => $order->id,
                     'order_number' => $order->order_number,
-                    'chat_id' => self::CHAT_ID,
-                    'message' => $exception->getMessage(),
+                    'chat_id' => config('services.telegram.chat_id'),
+                    'exception' => $exception::class,
                 ]);
-
-                report($exception);
 
                 return;
             }
@@ -75,7 +68,7 @@ class TelegramOrderNotifier
 
     protected function createTelegramApi(): Api
     {
-        return tap(new Api(self::BOT_TOKEN, false, $this->resolveHttpClientHandler()), function (Api $telegram): void {
+        return tap(new Api(config('services.telegram.bot_token'), false, $this->resolveHttpClientHandler()), function (Api $telegram): void {
             $telegram->setTimeOut(self::REQUEST_TIMEOUT_SECONDS);
             $telegram->setConnectTimeOut(self::CONNECT_TIMEOUT_SECONDS);
         });
@@ -94,7 +87,7 @@ class TelegramOrderNotifier
     private function payload(Order $order): array
     {
         return [
-            'chat_id' => self::CHAT_ID,
+            'chat_id' => config('services.telegram.chat_id'),
             'text' => $this->buildMessage($order),
             'parse_mode' => 'HTML',
             'disable_web_page_preview' => true,
@@ -103,62 +96,9 @@ class TelegramOrderNotifier
 
     private function buildMessage(Order $order): string
     {
-        $customerName = trim($order->customer_first_name.' '.$order->customer_last_name);
-        $items = $order->items
-            ->map(fn (OrderItem $item) => $this->buildItemLine($item, $order->locale))
-            ->implode("\n");
-
-        $lines = [
-            '<b>Comanda noua</b>',
-            '<b>Număr:</b> '.$this->escape($order->order_number),
-            '<b>Client:</b> '.$this->escape($customerName),
-            '<b>Telefon:</b> '.$this->escape($order->customer_phone),
-            '<b>Email:</b> '.$this->escape($order->customer_email ?: '—'),
-            '<b>Adresă:</b> '.$this->escape($this->formatAddress($order)),
-            '<b>Plată:</b> '.$this->escape(strtoupper($order->payment_method)),
-            '<b>Total:</b> '.$this->formatMoney((float) $order->total).' '.$this->escape($order->currency),
-            '<b>Limbă:</b> '.$this->escape(strtoupper($order->locale)),
-            '',
-            '<b>Produse:</b>',
-            $items !== '' ? $items : '—',
-        ];
-
-        if (filled($order->note)) {
-            $lines[] = '';
-            $lines[] = '<b>Notă client:</b> '.$this->escape((string) $order->note);
-        }
-
-        return implode("\n", $lines);
-    }
-
-    private function buildItemLine(OrderItem $item, string $locale): string
-    {
-        $name = $item->getTranslation('product_name', $locale, false)
-            ?: $item->getTranslation('product_name', 'ro', false)
-            ?: $item->sku
-            ?: 'Produs fără nume';
-
-        $line = '• '.$this->escape($name).' x'.$item->quantity.' - '.$this->formatMoney((float) $item->total_price).' MDL';
-
-        if (! empty($item->sku)) {
-            $line .= ' (SKU: '.$this->escape((string) $item->sku).')';
-        }
-
-        return $line;
-    }
-
-    private function formatAddress(Order $order): string
-    {
-        return trim(implode(', ', array_filter([
-            $order->city,
-            trim($order->street.' '.$order->street_number),
-            $order->postal_code,
-        ])));
-    }
-
-    private function formatMoney(float $amount): string
-    {
-        return number_format($amount, 2, '.', '');
+        // The reference is pseudonymous. Customer details remain in the protected admin.
+        return "<b>Comanda noua</b>\n<b>Număr:</b> ".$this->escape($order->order_number)
+            ."\nConsultați detaliile în panoul de administrare securizat.";
     }
 
     private function escape(string $value): string

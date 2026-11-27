@@ -8,8 +8,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
-        heading: ['Montserrat', 'sans-serif'],
+        sans: ['Inter Variable', 'sans-serif'],
+        heading: ['Montserrat Variable', 'sans-serif'],
       },
       colors: {
         slate: {

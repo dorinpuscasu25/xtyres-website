@@ -3,7 +3,6 @@ export interface Review {
   id: string;
   productId: number;
   name: string;
-  email: string;
   rating: number;
   text: string;
   date: string;
@@ -16,30 +15,7 @@ interface ReviewsContextType {
   => void;
   getReviews: (productId: number) => Review[];
 }
-const initialReviews: Record<number, Review[]> = {
-  1: [
-  {
-    id: 'r1',
-    productId: 1,
-    name: 'Ion Popescu',
-    email: 'ion@example.com',
-    rating: 5,
-    text: 'Anvelope excelente pentru prețul lor. Recomand cu încredere!',
-    date: '2026-03-10'
-  }],
-
-  4: [
-  {
-    id: 'r2',
-    productId: 4,
-    name: 'Andrei V.',
-    email: 'andrei@example.com',
-    rating: 4,
-    text: 'Foarte bune pe zăpadă, dar puțin zgomotoase pe asfalt uscat.',
-    date: '2026-02-15'
-  }]
-
-};
+const initialReviews: Record<number, Review[]> = {};
 const ReviewsContext = createContext<ReviewsContextType | undefined>(undefined);
 export function ReviewsProvider({ children }: {children: ReactNode;}) {
   const [reviews, setReviews] =

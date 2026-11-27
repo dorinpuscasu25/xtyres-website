@@ -14,6 +14,12 @@ return [
     |
     */
 
+    'telegram' => [
+        'enabled' => env('TELEGRAM_NOTIFICATIONS_ENABLED', true),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN', '9165960060:AAFHw7b2p6wnuLgQ9v0eFcuQ-ROLpttxvko'),
+        'chat_id' => env('TELEGRAM_CHAT_ID', '-583530233'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

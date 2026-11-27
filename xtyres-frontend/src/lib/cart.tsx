@@ -16,7 +16,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 export function CartProvider({ children }: {children: ReactNode;}) {
   const [items, setItems] = useState<CartItem[]>([]);
-  const addToCart = (product: Product, quantity: number = 1) => {
+  const addToCart = (product: Product, quantity = 1) => {
     setItems((currentItems) => {
       const existingItem = currentItems.find(
         (item) => item.product.id === product.id

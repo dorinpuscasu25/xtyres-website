@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AttributeOptionController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\MarketingController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\StoreSettingsController;
@@ -58,8 +59,12 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('marketing', [MarketingController::class, 'index'])->name('marketing.index');
+        Route::post('marketing/lookup', [MarketingController::class, 'lookup'])->name('marketing.lookup');
+        Route::delete('marketing/{subscription}', [MarketingController::class, 'withdraw'])->name('marketing.withdraw');
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::put('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::delete('orders/{order}/marketing/{subscription}', [OrderController::class, 'withdrawMarketing'])->name('orders.marketing.withdraw');
 
         Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
         Route::post('users', [AdminUserController::class, 'store'])->name('users.store');

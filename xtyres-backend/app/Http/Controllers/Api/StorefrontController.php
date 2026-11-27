@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\ProductAttributeValue;
 use App\Models\ProductImage;
 use App\Models\StoreSetting;
+use App\Support\MarketingConsent;
 use App\Support\TelegramOrderNotifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -21,6 +22,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class StorefrontController extends Controller
 {
@@ -270,7 +272,10 @@ class StorefrontController extends Controller
             'customer.street_number' => ['required', 'string', 'max:60'],
             'customer.postal_code' => ['nullable', 'string', 'max:60'],
             'payment_method' => ['required', 'in:cash,transfer,card'],
-            'note' => ['nullable', 'string'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'privacy_notice_version' => ['required', Rule::in([config('privacy.notice_version')])],
+            'marketing' => ['sometimes', 'array:sms,phone,whatsapp,viber'],
+            'marketing.*' => ['boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
@@ -301,7 +306,8 @@ class StorefrontController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($validated, $products, $locale) {
+        $marketingTokens = [];
+        $order = DB::transaction(function () use ($validated, $products, $locale, &$marketingTokens) {
             $subtotal = 0;
 
             foreach ($validated['items'] as $item) {
@@ -327,6 +333,8 @@ class StorefrontController extends Controller
                 'subtotal' => $subtotal,
                 'total' => $subtotal,
                 'note' => $validated['note'] ?? null,
+                'privacy_notice_version' => $validated['privacy_notice_version'],
+                'privacy_notice_presented_at' => now(),
             ]);
 
             $order->update([
@@ -353,6 +361,8 @@ class StorefrontController extends Controller
                 $product->decrement('stock_quantity', $quantity);
             }
 
+            $marketingTokens = app(MarketingConsent::class)->grant($order, $validated['marketing'] ?? []);
+
             return $order;
         });
 
@@ -361,18 +371,19 @@ class StorefrontController extends Controller
         );
 
         return response()->json([
+            'marketingTokens' => (object) $marketingTokens,
             'order' => [
                 'id' => $order->id,
                 'orderNumber' => $order->order_number,
                 'status' => $order->status,
                 'total' => (float) $order->total,
             ],
-        ], 201);
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     private function resolveLocale(Request $request): string
     {
-        $locale = (string) $request->query('locale', $this->defaultLocale());
+        $locale = (string) $request->input('locale', $this->defaultLocale());
 
         return in_array($locale, $this->supportedLocales(), true) ? $locale : $this->defaultLocale();
     }
@@ -463,6 +474,21 @@ class StorefrontController extends Controller
             'phones' => $settings->phones ?? [],
             'socialLinks' => $settings->social_links ?? [],
             'mapEmbedUrl' => $settings->map_embed_url,
+            'privacy' => [
+                'version' => config('privacy.notice_version'),
+                'controllerName' => config('privacy.controller_name'),
+                'idno' => config('privacy.controller_idno'),
+                'address' => config('privacy.controller_address'),
+                'email' => config('privacy.contact_email'),
+                'analyticsEnabled' => (bool) config('privacy.analytics_enabled'),
+                'mapsEnabled' => (bool) config('privacy.maps_enabled'),
+                'advertisingEnabled' => (bool) config('privacy.advertising_enabled'),
+                'tagManagerId' => config('privacy.tag_manager_id'),
+                'analyticsId' => config('privacy.analytics_id'),
+                'marketingNotices' => collect(MarketingConsent::CHANNELS)->mapWithKeys(
+                    fn (string $channel) => [$channel => MarketingConsent::notice($channel, $locale)]
+                )->all(),
+            ],
             'headerLogoUrl' => $settings->header_logo_url,
             'footerLogoUrl' => $settings->footer_logo_url,
         ];

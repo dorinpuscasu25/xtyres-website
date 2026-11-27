@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     Boxes,
     LayoutGrid,
+    MessageSquare,
     PanelsTopLeft,
     ReceiptText,
     Settings,
@@ -59,6 +60,11 @@ const mainNavItems: NavItem[] = [
         title: 'Administratori',
         href: '/admin/users',
         icon: Users,
+    },
+    {
+        title: 'Marketing manual',
+        href: '/admin/marketing',
+        icon: MessageSquare,
     },
     {
         title: 'Setări',

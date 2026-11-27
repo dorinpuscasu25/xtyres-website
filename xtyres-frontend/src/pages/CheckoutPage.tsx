@@ -2,6 +2,10 @@ import { FormEvent, useState } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useCart } from '../lib/cart';
+import { useStorefront } from '../lib/storefront';
+import { LegalLink } from '../components/LegalLink';
+import { MARKETING_CHANNELS, MarketingChannel, PRIVACY_VERSION } from '../lib/privacy';
+import { readMarketingTokens } from './MarketingPreferencesPage';
 import { storefrontApi } from '../lib/api';
 import { useTranslation } from '../lib/i18n';
 import { NavigateFn } from '../lib/navigation';
@@ -11,6 +15,9 @@ interface CheckoutPageProps {
 export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
   const { t, locale } = useTranslation();
   const { items, totalPrice, clearCart } = useCart();
+  const { bootstrap } = useStorefront();
+  const privacy = bootstrap?.settings.privacy;
+  const [marketing, setMarketing] = useState<Record<MarketingChannel, boolean>>({ sms: false, phone: false, whatsapp: false, viber: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
@@ -28,12 +35,18 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (privacy?.version !== PRIVACY_VERSION) {
+      setSubmitError(locale === 'ru' ? 'Не удалось загрузить актуальную информацию о данных. Обновите страницу.' : 'Informarea actualizată despre date nu a putut fi încărcată. Reîncarcă pagina.');
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
 
     try {
       const response = await storefrontApi.createOrder({
         locale,
+        privacy_notice_version: PRIVACY_VERSION,
+        marketing,
         customer: {
           first_name: formData.firstName,
           last_name: formData.lastName,
@@ -51,6 +64,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
           quantity: item.quantity
         }))
       });
+      try { sessionStorage.setItem('xtyres.marketing.tokens', JSON.stringify({ ...readMarketingTokens(), ...response.marketingTokens })); } catch { /* Links remain available to the operator. */ }
       clearCart();
       onNavigate('thank-you', {
         submissionType: 'order',
@@ -120,6 +134,10 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                 </div>
               }
               
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700 space-y-3">
+                <p>{locale === 'ru' ? 'Имя, телефон и адрес необходимы для выполнения и доставки заказа. Email, индекс и примечание необязательны. Данные заказа не означают согласие на рекламу.' : 'Numele, telefonul și adresa sunt necesare pentru executarea și livrarea comenzii. E-mailul, codul poștal și nota sunt opționale. Datele comenzii nu reprezintă acord pentru marketing.'}</p>
+                <LegalLink href="/confidentialitate">{locale === 'ru' ? 'Кто использует данные, сроки хранения и ваши права' : 'Cine folosește datele, termenele de păstrare și drepturile tale'}</LegalLink>
+              </div>
               {/* Date Personale */}
               <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
                 <h2 className="text-xl font-heading font-bold text-slate-900 uppercase tracking-wider mb-6 pb-4 border-b border-slate-100">
@@ -127,12 +145,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
-                      Nume
+                    <label htmlFor="checkout-firstName" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                      Prenume *
                     </label>
                     <input
                       required
                       type="text"
+                      id="checkout-firstName"
+                      autoComplete="given-name"
+                      maxLength={120}
                       value={formData.firstName}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -144,12 +165,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
-                      Prenume
+                    <label htmlFor="checkout-lastName" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                      Nume *
                     </label>
                     <input
                       required
                       type="text"
+                      id="checkout-lastName"
+                      autoComplete="family-name"
+                      maxLength={120}
                       value={formData.lastName}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -161,12 +185,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                    <label htmlFor="checkout-phone" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
                       Telefon
                     </label>
                     <input
                       required
                       type="tel"
+                      id="checkout-phone"
+                      autoComplete="tel"
+                      maxLength={60}
                       value={formData.phone}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -178,11 +205,14 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
-                      Email
+                    <label htmlFor="checkout-email" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                      Email (opțional)
                     </label>
                     <input
                       type="email"
+                      id="checkout-email"
+                      autoComplete="email"
+                      maxLength={255}
                       value={formData.email}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -203,12 +233,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                    <label htmlFor="checkout-city" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
                       Oraș / Localitate
                     </label>
                     <input
                       required
                       type="text"
+                      id="checkout-city"
+                      autoComplete="address-level2"
+                      maxLength={120}
                       value={formData.city}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -220,12 +253,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                    <label htmlFor="checkout-street" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
                       Strada
                     </label>
                     <input
                       required
                       type="text"
+                      id="checkout-street"
+                      autoComplete="address-line1"
+                      maxLength={255}
                       value={formData.street}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -237,12 +273,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                    <label htmlFor="checkout-streetNumber" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
                       Număr
                     </label>
                     <input
                       required
                       type="text"
+                      id="checkout-streetNumber"
+                      autoComplete="address-line2"
+                      maxLength={60}
                       value={formData.streetNumber}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -254,11 +293,14 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                     
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
+                    <label htmlFor="checkout-postalCode" className="block text-xs font-bold text-slate-500 mb-2 uppercase tracking-wider">
                       Cod Poștal (Opțional)
                     </label>
                     <input
                       type="text"
+                      id="checkout-postalCode"
+                      autoComplete="postal-code"
+                      maxLength={60}
                       value={formData.postalCode}
                       onChange={(event) =>
                       setFormData((current) => ({
@@ -342,6 +384,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   4. Notă Comandă (Opțional)
                 </h2>
                 <textarea
+                  maxLength={2000}
                   rows={4}
                   value={formData.note}
                   onChange={(event) =>
@@ -354,6 +397,15 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
                   placeholder="Detalii suplimentare pentru livrare...">
                 </textarea>
               </div>
+              <fieldset className="bg-white p-6 rounded-2xl border border-slate-200 space-y-4">
+                <legend className="font-bold px-2">{locale === 'ru' ? 'Рекламные предложения — необязательно' : 'Oferte promoționale — opțional'}</legend>
+                <p className="text-sm text-slate-600">{locale === 'ru' ? 'Выберите каналы отдельно. Без отметок вы оформите заказ без новой подписки на рекламу. Согласие действует до 24 месяцев или до отзыва.' : 'Alege separat canalele dorite. Poți comanda fără nicio bifă și fără abonare nouă la marketing. Acordul este valabil până la 24 de luni sau până la retragere.'}</p>
+                {MARKETING_CHANNELS.map((channel) => <label key={channel} className="flex items-start gap-3 text-sm text-slate-700">
+                  <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={marketing[channel]} disabled={!privacy?.marketingNotices[channel]} onChange={(event) => setMarketing({ ...marketing, [channel]: event.target.checked })} />
+                  <span>{privacy?.marketingNotices[channel] || channel.toUpperCase()}</span>
+                </label>)}
+                <LegalLink href="/marketing-preferences">{locale === 'ru' ? 'Как отозвать согласие' : 'Cum retragi acordul'}</LegalLink>
+              </fieldset>
             </form>
           </div>
 
@@ -412,7 +464,7 @@ export function CheckoutPage({ onNavigate }: CheckoutPageProps) {
               }}
               type="submit"
               form="checkout-form"
-              disabled={isSubmitting}
+              disabled={isSubmitting || privacy?.version !== PRIVACY_VERSION}
               className="w-full py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-md transition-colors uppercase tracking-wider text-sm">
               
               {isSubmitting ? 'Se trimite comanda...' : 'Plasează Comanda'}

@@ -6,6 +6,8 @@ import {
   FacebookIcon,
   InstagramIcon } from
 'lucide-react';
+import { LegalLink } from './LegalLink';
+import { usePrivacy } from './PrivacyControls';
 import { useStorefront } from '../lib/storefront';
 import { useTranslation } from '../lib/i18n';
 import { buildRouteFromNavigation, updateBrowserUrl } from '../lib/router';
@@ -26,7 +28,8 @@ const TikTokIcon = ({ className }: {className?: string;}) =>
 const DEFAULT_FOOTER_LOGO = '/assets/logos/xtyres-logo-yellow.svg';
 
 export function Footer() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const { openSettings } = usePrivacy();
   const { bootstrap } = useStorefront();
   const settings = bootstrap?.settings;
   const primaryPhone = settings?.phones?.[0] || '0 61 11 66 65';
@@ -146,6 +149,13 @@ export function Footer() {
         </div>
 
         <div className="border-t border-slate-800 pt-8 text-center md:text-left text-sm text-slate-500">
+          <div className="flex flex-wrap gap-4 mb-4 text-slate-300">
+            <LegalLink href="/confidentialitate" className="hover:text-amber-500">{t('footer.privacy')}</LegalLink>
+            <LegalLink href="/cookies" className="hover:text-amber-500">{locale === 'ru' ? 'Файлы cookie' : 'Politica de cookie-uri'}</LegalLink>
+            <button onClick={openSettings} className="hover:text-amber-500">{locale === 'ru' ? 'Настройки конфиденциальности' : 'Setări de confidențialitate'}</button>
+            <LegalLink href="/marketing-preferences" className="hover:text-amber-500">{locale === 'ru' ? 'Отказ от рекламы' : 'Retragere acord marketing'}</LegalLink>
+          </div>
+          <p className="mb-3">{settings?.privacy?.controllerName || 'CODRU CREATIV S.R.L.'} · IDNO {settings?.privacy?.idno || '1011600019122'}</p>
           <p>© 2026 {settings?.siteName || 'XTyres.md'} - {t('footer.rights')}</p>
         </div>
       </div>

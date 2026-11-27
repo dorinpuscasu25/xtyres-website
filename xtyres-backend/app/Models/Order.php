@@ -28,9 +28,12 @@ class Order extends Model
         'total',
         'note',
         'admin_note',
+        'privacy_notice_version',
+        'privacy_notice_presented_at',
     ];
 
     protected $casts = [
+        'privacy_notice_presented_at' => 'datetime',
         'subtotal' => 'decimal:2',
         'total' => 'decimal:2',
     ];

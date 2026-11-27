@@ -15,6 +15,12 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.telegram.enabled' => true, 'services.telegram.bot_token' => '123456:TEST_TOKEN', 'services.telegram.chat_id' => '-100123456']);
+    }
+
     public function test_new_orders_are_sent_to_telegram(): void
     {
         $httpClient = new RecordingTelegramHttpClient([
@@ -47,6 +53,7 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
         $product = $this->createProduct();
 
         $response = $this->postJson('/api/storefront/orders?locale=ro', [
+            'privacy_notice_version' => config('privacy.notice_version'),
             'customer' => [
                 'first_name' => 'Ion',
                 'last_name' => 'Popescu',
@@ -75,16 +82,20 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
         $data = $request['options']['form_params'] ?? [];
 
         $this->assertSame(
-            'https://api.telegram.org/bot9165960060:AAFHw7b2p6wnuLgQ9v0eFcuQ-ROLpttxvko/sendMessage',
+            'https://api.telegram.org/bot123456:TEST_TOKEN/sendMessage',
             $request['url']
         );
         $this->assertSame('POST', $request['method']);
-        $this->assertSame('-583530233', $data['chat_id'] ?? null);
+        $this->assertSame('-100123456', $data['chat_id'] ?? null);
         $this->assertSame('HTML', $data['parse_mode'] ?? null);
         $this->assertTrue($data['disable_web_page_preview'] ?? false);
         $this->assertStringContainsString('Comanda noua', (string) ($data['text'] ?? ''));
-        $this->assertStringContainsString('Ion Popescu', (string) ($data['text'] ?? ''));
-        $this->assertStringContainsString('TEST-ORDER-001', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('+37360000000', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('ion@example.com', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('Ștefan cel Mare', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('Sunați înainte', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('Ion Popescu', (string) ($data['text'] ?? ''));
+        $this->assertStringNotContainsString('TEST-ORDER-001', (string) ($data['text'] ?? ''));
     }
 
     public function test_order_is_still_created_when_telegram_returns_an_error(): void
@@ -118,6 +129,7 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
         $product = $this->createProduct();
 
         $response = $this->postJson('/api/storefront/orders?locale=ro', [
+            'privacy_notice_version' => config('privacy.notice_version'),
             'customer' => [
                 'first_name' => 'Ana',
                 'last_name' => 'Ionescu',

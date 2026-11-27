@@ -5,6 +5,7 @@ import {
   ClockIcon,
   ChevronRightIcon } from
 'lucide-react';
+import { usePrivacy } from '../components/PrivacyControls';
 import { motion } from 'framer-motion';
 import { useTranslation } from '../lib/i18n';
 import { useStorefront } from '../lib/storefront';
@@ -17,7 +18,8 @@ interface ContactPageProps {
   onNavigate: NavigateFn;
 }
 export function ContactPage({ onNavigate }: ContactPageProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const { preferences, openSettings } = usePrivacy();
   const { bootstrap } = useStorefront();
   const settings = bootstrap?.settings;
   const primaryPhone = settings?.phones?.[0] || '0 61 11 66 65';
@@ -104,7 +106,7 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
         </motion.div>
 
         <div className="w-full h-[450px] rounded-2xl overflow-hidden border border-slate-300 shadow-sm">
-          <iframe
+          {preferences.maps ? <iframe
             src={GOOGLE_MAPS_EMBED_URL}
             title="Centru de anvelope Xtyres pe Google Maps"
             width="100%"
@@ -112,8 +114,12 @@ export function ContactPage({ onNavigate }: ContactPageProps) {
             style={{ border: 0 }}
             allowFullScreen
             loading="lazy"
-            referrerPolicy="strict-origin-when-cross-origin">
-          </iframe>
+            referrerPolicy="no-referrer">
+          </iframe> : <div className="h-full flex flex-col items-center justify-center gap-4 p-6 text-center bg-slate-100">
+            <p>{locale === 'ru' ? 'Карта Google загружается только с вашего согласия.' : 'Harta Google se încarcă doar cu acordul tău.'}</p>
+            {settings?.privacy?.mapsEnabled && <button onClick={openSettings} className="px-5 py-3 rounded bg-slate-900 text-white font-bold">{locale === 'ru' ? 'Настроить доступ к карте' : 'Preferințe pentru hartă'}</button>}
+            <a href="https://www.google.com/maps/search/?api=1&query=XTyres+Vadul+lui+Voda+21%2F1+Chisinau" target="_blank" rel="noopener noreferrer" className="underline">{locale === 'ru' ? 'Открыть Google Maps на внешнем сайте' : 'Deschide Google Maps pe site-ul extern'}</a>
+          </div>}
         </div>
       </div>
     </main>);

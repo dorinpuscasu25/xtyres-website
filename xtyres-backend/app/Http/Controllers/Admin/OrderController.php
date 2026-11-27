@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MarketingSubscription;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Support\MarketingConsent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +90,17 @@ class OrderController extends Controller
                     'street_number' => $order->street_number,
                     'postal_code' => $order->postal_code,
                 ],
+                'privacy_notice_version' => $order->privacy_notice_version,
+                'marketing' => MarketingSubscription::query()
+                    ->where('contact_hash', MarketingConsent::contactHash($order->customer_phone))
+                    ->get()->map(fn (MarketingSubscription $subscription) => [
+                        'id' => $subscription->id,
+                        'channel' => $subscription->channel,
+                        'active' => $subscription->withdrawn_at === null && $subscription->expires_at->isFuture(),
+                        'granted_at' => $subscription->granted_at->toIso8601String(),
+                        'expires_at' => $subscription->expires_at->toIso8601String(),
+                        'management_url' => rtrim(config('store.frontend_url'), '/').'/marketing-preferences#token='.$subscription->management_token,
+                    ])->all(),
                 'items' => $order->items->map(fn (OrderItem $item) => [
                     'id' => $item->id,
                     'product_id' => $item->product_id,
@@ -112,6 +125,14 @@ class OrderController extends Controller
         $order->update($validated);
 
         return back()->with('success', 'Comanda a fost actualizată.');
+    }
+
+    public function withdrawMarketing(Order $order, MarketingSubscription $subscription, MarketingConsent $consent): RedirectResponse
+    {
+        abort_unless(hash_equals($subscription->contact_hash, MarketingConsent::contactHash($order->customer_phone)), 404);
+        $consent->withdraw($subscription, $order->locale);
+
+        return back()->with('success', 'Acordul de marketing a fost retras.');
     }
 
     private function statuses(): array

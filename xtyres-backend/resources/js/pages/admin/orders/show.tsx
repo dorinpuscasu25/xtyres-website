@@ -1,12 +1,12 @@
-import { FormEvent } from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
-import AppLayout from '@/layouts/app-layout';
+import type { FormEvent } from 'react';
+import { FlashMessage } from '@/components/admin/flash-message';
+import { PageHeader } from '@/components/admin/page-header';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { FlashMessage } from '@/components/admin/flash-message';
-import { PageHeader } from '@/components/admin/page-header';
+import AppLayout from '@/layouts/app-layout';
 import { localizedText } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 
@@ -27,6 +27,15 @@ type OrderPayload = {
     note: string | null;
     admin_note: string | null;
     created_at: string | null;
+    privacy_notice_version: string | null;
+    marketing: Array<{
+        id: number;
+        channel: string;
+        active: boolean;
+        granted_at: string;
+        expires_at: string;
+        management_url: string;
+    }>;
     customer: {
         first_name: string;
         last_name: string;
@@ -118,6 +127,66 @@ export default function OrderShow({ order, statuses }: Props) {
                         </>
                     }
                 />
+
+                <Card className="space-y-3 p-6 print:hidden">
+                    <h2 className="font-semibold">
+                        Confidențialitate și marketing
+                    </h2>
+                    <p>
+                        Informare prezentată:{' '}
+                        {order.privacy_notice_version ??
+                            'Comandă veche — fără dovadă înregistrată'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                        Acorduri actuale pentru numărul clientului. Fără acord
+                        activ pentru canalul ales, nu trimiteți oferte. Nu
+                        folosiți lista comenzilor ca listă de marketing.
+                    </p>
+                    {order.marketing.length === 0 && (
+                        <p>Nu există acorduri de marketing înregistrate.</p>
+                    )}
+                    {order.marketing.map((subscription) => (
+                        <div
+                            key={subscription.id}
+                            className="flex flex-wrap items-center gap-4 border-t pt-3"
+                        >
+                            <span>
+                                {subscription.channel.toUpperCase()} —{' '}
+                                {subscription.active
+                                    ? 'Activ'
+                                    : 'Retras / expirat'}{' '}
+                                · expiră{' '}
+                                {new Date(
+                                    subscription.expires_at,
+                                ).toLocaleDateString('ro-RO')}
+                            </span>
+                            {subscription.active && (
+                                <>
+                                    <a
+                                        className="underline"
+                                        href={subscription.management_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        Link de dezabonare pentru mesaj
+                                    </a>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            router.delete(
+                                                `/admin/orders/${order.id}/marketing/${subscription.id}`,
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        Retrage acordul
+                                    </Button>
+                                </>
+                            )}
+                        </div>
+                    ))}
+                </Card>
 
                 <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
                     <div className="space-y-6">

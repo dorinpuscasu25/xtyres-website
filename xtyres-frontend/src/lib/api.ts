@@ -1,3 +1,4 @@
+import { MarketingChannel, PrivacyPreferences } from './privacy';
 import {
   CatalogFilters,
   CatalogPagination,
@@ -120,6 +121,8 @@ async function request<T>(
 async function postRequest<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
+    keepalive: path === '/privacy/choices',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -167,6 +170,8 @@ export interface SearchResponse {
 
 export interface CreateOrderPayload {
   locale: string;
+  privacy_notice_version: string;
+  marketing: Record<MarketingChannel, boolean>;
   customer: {
     first_name: string;
     last_name: string;
@@ -186,6 +191,7 @@ export interface CreateOrderPayload {
 }
 
 export interface CreateOrderResponse {
+  marketingTokens: Partial<Record<MarketingChannel, string>>;
   order: {
     id: number;
     orderNumber: string;
@@ -195,6 +201,15 @@ export interface CreateOrderResponse {
 }
 
 export const storefrontApi = {
+  savePrivacyChoice(payload: PrivacyPreferences & { locale: string; notice_version: string }) {
+    return postRequest<PrivacyPreferences & { id: string }>('/privacy/choices', payload);
+  },
+  marketingStatus(token: string) {
+    return postRequest<{ channel: MarketingChannel; active: boolean; expires_at: string }>('/marketing/lookup', { token });
+  },
+  withdrawMarketing(token: string) {
+    return postRequest<{ withdrawn: boolean }>('/marketing/withdraw', { token });
+  },
   bootstrap(locale: string) {
     return request<BootstrapResponse>('/bootstrap', { locale }).then(normalizeBootstrapResponse);
   },

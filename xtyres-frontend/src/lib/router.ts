@@ -9,7 +9,10 @@ export type AppPage =
   | 'about'
   | 'cart'
   | 'checkout'
-  | 'thank-you';
+  | 'thank-you'
+  | 'privacy'
+  | 'cookies'
+  | 'marketing-preferences';
 
 export interface AppRoute {
   page: AppPage;
@@ -100,7 +103,9 @@ export function parseCurrentRoute(): AppRoute {
     };
   }
 
-  return parseRoute(window.location.pathname, window.location.search);
+  const route = parseRoute(window.location.pathname, window.location.search);
+  if (route.page === 'thank-you') route.reference = route.reference || window.history.state?.reference;
+  return route;
 }
 
 export function parseRoute(pathname: string, search: string): AppRoute {
@@ -191,6 +196,10 @@ export function parseRoute(pathname: string, search: string): AppRoute {
     return { page: 'about', ...emptyRouteState };
   }
 
+  if (normalizedPathname === '/confidentialitate') return { page: 'privacy', ...emptyRouteState };
+  if (normalizedPathname === '/cookies') return { page: 'cookies', ...emptyRouteState };
+  if (normalizedPathname === '/marketing-preferences') return { page: 'marketing-preferences', ...emptyRouteState };
+
   if (normalizedPathname === '/cart') {
     return { page: 'cart', ...emptyRouteState };
   }
@@ -219,6 +228,10 @@ export function parseRoute(pathname: string, search: string): AppRoute {
 }
 
 export function buildRouteUrl(route: AppRoute): string {
+  if (route.page === 'privacy') return '/confidentialitate';
+  if (route.page === 'cookies') return '/cookies';
+  if (route.page === 'marketing-preferences') return '/marketing-preferences';
+
   if (route.page === 'home') {
     return '/';
   }
@@ -287,10 +300,6 @@ export function buildRouteUrl(route: AppRoute): string {
     const params = new URLSearchParams();
     params.set('type', route.submissionType || 'request');
 
-    if (route.reference) {
-      params.set('reference', route.reference);
-    }
-
     return `/thank-you?${params.toString()}`;
   }
 
@@ -302,14 +311,16 @@ export function updateBrowserUrl(route: AppRoute, replace = false) {
     return;
   }
 
-  const nextUrl = buildRouteUrl(route);
-  const currentUrl = `${window.location.pathname}${window.location.search}`;
+  const nextUrl = buildRouteUrl(route) + (route.page === 'marketing-preferences' ? window.location.hash : '');
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
+  const state = route.page === 'thank-you' && route.reference ? { reference: route.reference } : {};
   if (nextUrl === currentUrl) {
+    if (route.page === 'thank-you' && route.reference !== window.history.state?.reference) window.history.replaceState(state, '', nextUrl);
     return;
   }
 
-  window.history[replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
+  window.history[replace ? 'replaceState' : 'pushState'](state, '', nextUrl);
 }
 
 export function buildRouteFromNavigation(
@@ -354,7 +365,7 @@ export function buildRouteFromNavigation(
     };
   }
 
-  if (page === 'contact' || page === 'about' || page === 'cart' || page === 'checkout') {
+  if (page === 'privacy' || page === 'cookies' || page === 'marketing-preferences' || page === 'contact' || page === 'about' || page === 'cart' || page === 'checkout') {
     return {
       page,
       ...emptyRouteState,

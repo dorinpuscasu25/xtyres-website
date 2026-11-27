@@ -4,6 +4,9 @@ import { StorefrontProvider } from './lib/storefront';
 import { CartProvider } from './lib/cart';
 import { ReviewsProvider } from './lib/reviews';
 import { Header } from './components/Header';
+import { PrivacyProvider, ConsentedAnalytics } from './components/PrivacyControls';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { MarketingPreferencesPage } from './pages/MarketingPreferencesPage';
 import { Footer } from './components/Footer';
 import { SeoHead } from './components/SeoHead';
 import { HomePage } from './pages/HomePage';
@@ -25,6 +28,12 @@ import {
 
 function genericTitle(route: AppRoute) {
   switch (route.page) {
+    case 'privacy':
+      return 'Confidențialitate - XTyres';
+    case 'cookies':
+      return 'Cookie-uri - XTyres';
+    case 'marketing-preferences':
+      return 'Preferințe marketing - XTyres';
     case 'products':
       return 'Catalog produse - XTyres';
     case 'product-detail':
@@ -45,7 +54,11 @@ function genericTitle(route: AppRoute) {
 }
 
 export function App() {
-  const [route, setRoute] = useState<AppRoute>(() => parseCurrentRoute());
+  const [route, setRoute] = useState<AppRoute>(() => {
+    const initial = parseCurrentRoute();
+    if (initial.page === 'thank-you') updateBrowserUrl(initial, true);
+    return initial;
+  });
 
   useEffect(() => {
     const syncRouteFromUrl = () => {
@@ -101,6 +114,12 @@ export function App() {
             onNavigate={handleNavigate}
           />
         );
+      case 'privacy':
+        return <PrivacyPage />;
+      case 'cookies':
+        return <PrivacyPage cookies />;
+      case 'marketing-preferences':
+        return <MarketingPreferencesPage />;
       case 'contact':
         return <ContactPage onNavigate={handleNavigate} />;
       case 'about':
@@ -125,8 +144,10 @@ export function App() {
   return (
     <TranslationProvider>
       <StorefrontProvider>
+        <PrivacyProvider>
         <CartProvider>
           <ReviewsProvider>
+            <ConsentedAnalytics path={buildRouteUrl(route)} />
             <SeoHead title={genericTitle(route)} />
             <div className="min-h-screen flex flex-col w-full bg-slate-50 font-sans">
               <Header onNavigate={handleNavigate} />
@@ -135,6 +156,7 @@ export function App() {
             </div>
           </ReviewsProvider>
         </CartProvider>
+        </PrivacyProvider>
       </StorefrontProvider>
     </TranslationProvider>
   );

@@ -5,18 +5,27 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
+        $email = config('store.admin_email');
+        if (! is_string($email) || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('Configurați ADMIN_EMAIL înainte de crearea administratorului.');
+        }
         $user = User::query()->firstOrNew([
-            'email' => env('ADMIN_EMAIL', 'admin@xtyres.local'),
+            'email' => $email,
         ]);
 
         if (! $user->exists) {
+            $password = config('store.admin_password');
+            if (! is_string($password) || strlen($password) < 16) {
+                throw new RuntimeException('ADMIN_PASSWORD trebuie configurată explicit și să aibă minimum 16 caractere.');
+            }
             $user->name = 'Admin';
-            $user->password = Hash::make(env('ADMIN_PASSWORD', 'password'));
+            $user->password = Hash::make($password);
             $user->email_verified_at = now();
         }
 

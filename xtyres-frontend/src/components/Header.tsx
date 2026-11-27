@@ -180,6 +180,7 @@ export function Header({ onNavigate }: HeaderProps) {
           </nav>
 
           <div className="flex items-center space-x-4 flex-grow justify-end lg:flex-grow-0">
+            <div className="md:hidden rounded bg-slate-900 px-2 py-2"><LanguageSwitcher /></div>
             <div className="hidden md:block w-64">
               <SearchBar onNavigate={onNavigate} />
             </div>

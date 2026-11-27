@@ -58,6 +58,19 @@ export interface SocialLink {
 }
 
 export interface StoreSettings {
+  privacy?: {
+    version: string;
+    controllerName: string;
+    idno: string;
+    address: string;
+    email: string;
+    analyticsEnabled: boolean;
+    advertisingEnabled: boolean;
+    tagManagerId: string;
+    mapsEnabled: boolean;
+    analyticsId: string;
+    marketingNotices: Record<'sms' | 'phone' | 'whatsapp' | 'viber', string>;
+  };
   siteName: string;
   siteDescription?: string | null;
   footerText?: string | null;

@@ -1,4 +1,5 @@
 import { CheckCircleIcon } from 'lucide-react';
+import { LegalLink } from '../components/LegalLink';
 import { motion } from 'framer-motion';
 import { NavigateFn } from '../lib/navigation';
 import { useTranslation } from '../lib/i18n';
@@ -10,7 +11,7 @@ interface ThankYouPageProps {
 }
 
 export function ThankYouPage({ onNavigate, type = 'request', reference }: ThankYouPageProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const titleKey = type === 'order' ? 'thank_you.order_title' : 'thank_you.request_title';
   const messageKey = type === 'order' ? 'thank_you.order_message' : 'thank_you.request_message';
 
@@ -31,7 +32,8 @@ export function ThankYouPage({ onNavigate, type = 'request', reference }: ThankY
           <p className="mb-3 text-sm font-bold uppercase tracking-[0.2em] text-amber-600">
             {t('thank_you.eyebrow')}
           </p>
-          <h1 className="mb-5 text-3xl font-black uppercase tracking-wide text-slate-900 md:text-4xl">
+          <p className="mb-5"><LegalLink href="/marketing-preferences">{locale === 'ru' ? 'Управление согласием на рекламу' : 'Gestionează acordurile de marketing'}</LegalLink></p>
+        <h1 className="mb-5 text-3xl font-black uppercase tracking-wide text-slate-900 md:text-4xl">
             {t(titleKey)}
           </h1>
           <p className="mx-auto max-w-lg text-lg leading-relaxed text-slate-600">
