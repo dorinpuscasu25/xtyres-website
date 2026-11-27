@@ -57,6 +57,7 @@ else
   php artisan migrate --force --no-interaction
 fi
 
+# Only bootstrap an administrator when none exists; subsequent starts preserve it.
 php artisan db:seed --class=Database\\Seeders\\AdminUserSeeder --force --no-interaction
 
 if [ "${VITE_USE_DEV_SERVER}" = "true" ]; then

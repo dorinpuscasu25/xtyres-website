@@ -11,6 +11,14 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Startup runs this seeder on every restart, but credentials are only
+        // required for the initial administrator bootstrap.
+        if (User::query()->where('is_admin', true)->exists()) {
+            $this->command?->info('Există deja un administrator; inițializarea a fost omisă.');
+
+            return;
+        }
+
         $email = config('store.admin_email');
         if (! is_string($email) || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new RuntimeException('Configurați ADMIN_EMAIL înainte de crearea administratorului.');
