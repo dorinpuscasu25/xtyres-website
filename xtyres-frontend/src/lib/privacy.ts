@@ -1,4 +1,4 @@
-export const PRIVACY_VERSION = '2026-11-27.2';
+export const PRIVACY_VERSION = '2026-12-04.1';
 export const PRIVACY_STORAGE_KEY = 'xtyres.privacy.v1';
 export const PREFERENCE_LIFETIME = 180 * 24 * 60 * 60 * 1000;
 export const MARKETING_CHANNELS = ['sms', 'phone', 'whatsapp', 'viber'] as const;
@@ -31,7 +31,7 @@ export function readPrivacyChoice(): SavedPrivacyChoice | null {
 export function clearOptionalCookies({ analytics = true, advertising = true } = {}) {
   // Remove first-party identifiers from the old unconditional integrations as well.
   const names = document.cookie.split(';').map((cookie) => cookie.split('=')[0].trim())
-    .filter((name) => (analytics && /^(_ga|_gid|_gat)/i.test(name)) || (advertising && /^(_gcl|_fbp|_fbc)/i.test(name)) || /^(jv_|jivo)/i.test(name));
+    .filter((name) => (analytics && /^(_ga|_gid|_gat)/i.test(name)) || (advertising && /^(_gcl|_fbp|_fbc)/i.test(name)));
   const parts = location.hostname.split('.');
   const domains = ['', ...parts.map((_, index) => `.${parts.slice(index).join('.')}`)];
   for (const name of names) {

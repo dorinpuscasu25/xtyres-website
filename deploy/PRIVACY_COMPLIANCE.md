@@ -22,7 +22,7 @@ Operator: **CODRU CREATIV S.R.L., IDNO 1011600019122**, MD-6801, Republica Moldo
 
 | Problemă găsită | Măsură implementată |
 | --- | --- |
-| Analytics, GTM, Jivo și Maps se încărcau înainte de alegere | Eliminate încărcările din HTML, inclusiv GTM noscript. Analytics, publicitatea GTM/Meta și Maps necesită activare de către operator și acord separat al vizitatorului. Jivo rămâne eliminat; GTM/Pixel necesită acord separat pentru publicitate și corectarea containerului înainte de activare. |
+| Analytics, GTM, Jivo și Maps se încărcau înainte de alegere | Eliminate încărcările din HTML, inclusiv GTM noscript. Analytics, publicitatea GTM/Meta și Maps necesită activare de către operator și acord separat al vizitatorului. JivoChat a fost restabilit cu încărcare automată la cererea expresă a proprietarului din 4 decembrie 2026, independent de acordul pentru celelalte servicii; GTM/Pixel necesită acord separat pentru publicitate și corectarea containerului înainte de activare. |
 | Fonturi descărcate direct de la Google | Inter și Montserrat sunt incluse în build și servite local. |
 | Lipseau politicile publice | `/confidentialitate`, `/cookies`, legături în footer și lângă colectarea datelor, în română și rusă. |
 | Nu exista dovada acordului pentru servicii opționale | Înregistrare pe server: versiune, limbă, alegeri separate și timp. Fără IP, user-agent sau asociere la comandă. Erorile de salvare nu activează servicii. |
@@ -46,7 +46,7 @@ Nu sunt implementate trimiteri de campanii și nu au fost expediate mesaje. Prop
 5. Conform solicitării proprietarului, Telegram folosește implicit tokenul și chatul originale din `config/services.php`, iar notificările sunt active. `TELEGRAM_NOTIFICATIONS_ENABLED=false` le poate opri; `TELEGRAM_BOT_TOKEN` și `TELEGRAM_CHAT_ID` pot suprascrie valorile din cod. Nu setați aceste două variabile la valori goale dacă doriți valorile implicite. Mesajele conțin doar referința pseudonimă a comenzii, fără datele clientului.
 6. Publicați buildurile: `npm ci && npm run build` în fiecare aplicație. Frontendul trebuie să aibă `VITE_API_BASE_URL=https://<domeniul-api>/api/storefront`. Actualizați cache-ul Laravel cu configurația de producție. Folosiți HTTPS, `APP_DEBUG=false`, cookie de sesiune `Secure`, acces administrativ individual și autentificare cu doi factori.
 7. Activați schedulerul Laravel în infrastructură (`php artisan schedule:run` în fiecare minut). Verificați întâi `php artisan privacy:prune` — doar raportare; `privacy:prune --execute` aplică ștergerile. Jobul zilnic curăță preferințele și dovezile expirate și elimină telefonul abonamentelor expirate. Comenzile nu se șterg prin acest job.
-8. Verificați separat site-ul public/CDN-ul: nicio injecție Google/Jivo/Meta din hosting, proxy, vechiul WordPress sau extensii. Goliți cache-ul HTML vechi. Controlați și domeniile imaginilor din catalog dacă sunt încă găzduite la terți.
+8. Verificați separat site-ul public/CDN-ul: nicio injecție suplimentară Google/Jivo/Meta din hosting, proxy, vechiul WordPress sau extensii. Goliți cache-ul HTML vechi. Controlați și domeniile imaginilor din catalog dacă sunt încă găzduite la terți.
 
 Pentru a activa Analytics după verificare: setați `PRIVACY_ANALYTICS_ENABLED=true`, dezactivați în proprietatea GA4 „Enhanced Measurement”, Google Signals, user-provided data, asocierea publicitară și colectarea automată a formularelor. Alegeți retenția minimă necesară în GA4. Implementarea trimite pagini fără query, fără referrer și exclude paginile de comandă/marketing din evenimentele manuale. Un script Google încărcat poate avea propriul comportament; verificarea setărilor furnizorului rămâne necesară. Nu reinserați GTM pentru a ocoli preferințele.
 
@@ -112,6 +112,10 @@ Responsabilități care nu pot fi îndeplinite doar prin editarea site-ului:
 
 Backend: `php artisan test --filter='PrivacyComplianceTest|StorefrontOrderTelegramNotificationTest'` cu o cheie de test și bază izolată. Testele verifică separarea canalelor, refuzul, versiunea informării, dovada în limba afișată, criptarea, expirarea, retragerea idempotentă, autorizarea admin și curățarea fără ștergerea comenzilor.
 
-Frontend: `npm run build`, `npx tsc --noEmit`, `npm run lint`, `npm run test:privacy`. Pentru browser instalați Chromium cu `npx playwright install chromium`; alternativ setați `PLAYWRIGHT_CHROME_PATH` către Chrome local. Testele folosesc API-uri și răspunsuri externe simulate și nu transmit date către Google sau clienți reali.
+Frontend: `npm run build`, `npx tsc --noEmit`, `npm run lint`, `npm run test:privacy`. Pentru browser instalați Chromium cu `npx playwright install chromium`; alternativ setați `PLAYWRIGHT_CHROME_PATH` către Chrome local. Testele folosesc API-uri și răspunsuri externe simulate și nu transmit date către Google, Jivo sau clienți reali.
 
 Aceste modificări acoperă mecanismele din proiect. Conformitatea operațională completă depinde și de completarea verificărilor documentate mai sus, de infrastructura publicată și de sistemele externe folosite de firmă.
+
+## Restabilire JivoChat — 4 decembrie 2026
+
+La solicitarea expresă a proprietarului, scriptul original `https://code.jivosite.com/widget/ulWIz34J7O` este din nou în `xtyres-frontend/index.html` și se încarcă automat, ca înainte. Nu există buton intermediar sau categorie separată pentru chat; preferințele pentru statistici, publicitate și hartă nu controlează Jivo. Curățarea cookie-urilor opționale nu mai șterge identificatorii chatului. Informarea publică descrie acest comportament; versiunea curentă este `2026-12-04.1`. Varianta anterioară `2026-11-27.2` este păstrată în Git, commit `7ffafb144039d4aafbdf23a866ad0b10148ba881`, fișierul `xtyres-frontend/src/pages/PrivacyPage.tsx`. Această restabilire nu reprezintă o verificare juridică a furnizorului. Publicați frontendul și backendul împreună, pentru aceeași versiune a informării; nu este necesară o migrare nouă pentru chat.

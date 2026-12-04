@@ -15,7 +15,7 @@ async function fixture(page: Page, failChoices = false) {
     const url = new URL(route.request().url());
     if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
       external.push(url.href);
-      return route.fulfill({ body: '', contentType: url.pathname.endsWith('/js') ? 'application/javascript' : 'text/html' });
+      return route.fulfill({ body: '', contentType: (url.pathname.endsWith('/js') || url.hostname === 'code.jivosite.com') ? 'application/javascript' : 'text/html' });
     }
     if (!url.pathname.startsWith('/api/storefront/')) return route.continue();
     if (url.pathname.endsWith('/bootstrap')) return route.fulfill({ json: {
@@ -65,20 +65,24 @@ test('GTM template applies denied defaults before granting only explicitly selec
   expect(succeeded).toBe(true);
 });
 
-test('no third-party scripts, fonts or frames load before choice or after refusal', async ({ page }) => {
+test('JivoChat loads automatically before choice and after refusal; other third parties stay blocked', async ({ page }) => {
   const { external } = await fixture(page);
   await page.goto('/contacts');
   await expect(page.getByRole('heading', { name: 'Preferințele tale de confidențialitate' })).toBeVisible();
-  expect(external).toEqual([]);
+  expect(external).toEqual(['https://code.jivosite.com/widget/ulWIz34J7O']);
   await expect(page.locator('iframe')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Chat cu noi', exact: true })).toHaveCount(0);
+  await page.evaluate(() => { document.cookie = 'jv_test=chat-session; Path=/'; });
   await page.getByRole('button', { name: 'Refuză opționalele' }).click();
   await expect(page.locator('#privacy-title')).toHaveCount(0);
+  expect(await page.evaluate(() => document.cookie)).toContain('jv_test=chat-session');
   await page.reload();
   await expect(page.locator('iframe')).toHaveCount(0);
-  expect(external).toEqual([]);
+  expect(external).toEqual(['https://code.jivosite.com/widget/ulWIz34J7O', 'https://code.jivosite.com/widget/ulWIz34J7O']);
+  expect(await page.evaluate(() => document.cookie)).toContain('jv_test=chat-session');
 });
 
-test('analytics is independent from maps and never loads GTM or chat', async ({ page }) => {
+test('analytics is independent from maps and GTM; chat loads independently', async ({ page }) => {
   const { external, choices } = await fixture(page);
   await page.goto('/contacts');
   await page.getByLabel('Google Analytics').check();
@@ -87,7 +91,7 @@ test('analytics is independent from maps and never loads GTM or chat', async ({ 
   await expect(page.locator('iframe')).toHaveCount(0);
   expect(choices).toEqual([{ analytics: true, maps: false, advertising: false, locale: 'ro', notice_version: PRIVACY_VERSION }]);
   expect(external.some((url) => url.includes('gtag/js'))).toBe(true);
-  expect(external.some((url) => /gtm\.js|jivo|fonts\.google/.test(url))).toBe(false);
+  expect(external.some((url) => /gtm\.js|fonts\.google/.test(url))).toBe(false);
 });
 
 test('map consent loads only the map and withdrawal survives reload', async ({ page }) => {
@@ -127,7 +131,8 @@ test('failed evidence save leaves optional services blocked', async ({ page }) =
   await page.getByRole('button', { name: 'Acceptă opționalele' }).click();
   await expect(page.getByRole('alert')).toContainText('Acordul nu a putut fi salvat');
   await expect(page.locator('iframe')).toHaveCount(0);
-  expect(external).toEqual([]);
+  expect(external.length).toBeGreaterThan(0);
+  expect(external.every((url) => url === 'https://code.jivosite.com/widget/ulWIz34J7O')).toBe(true);
 });
 
 test('analytics queue excludes order references and customer query parameters', async ({ page }) => {

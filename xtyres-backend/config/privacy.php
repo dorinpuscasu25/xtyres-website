@@ -2,7 +2,7 @@
 
 return [
     // Change this together with the frontend notice and archive the previous text.
-    'notice_version' => '2026-11-27.2',
+    'notice_version' => '2026-12-04.1',
     'controller_name' => env('PRIVACY_CONTROLLER_NAME', 'CODRU CREATIV S.R.L.'),
     'controller_idno' => env('PRIVACY_CONTROLLER_IDNO', '1011600019122'),
     'controller_address' => env('PRIVACY_CONTROLLER_ADDRESS', 'MD-6801, Republica Moldova, or. Ialoveni, str. Fructelor 49'),
