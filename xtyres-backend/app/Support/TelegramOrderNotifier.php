@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Order;
+use App\Models\OrderItem;
 use Illuminate\Support\Facades\Log;
 use Telegram\Bot\Api;
 use Telegram\Bot\Exceptions\TelegramResponseException;
@@ -22,8 +23,16 @@ class TelegramOrderNotifier
         if (! config('services.telegram.enabled') || ! config('services.telegram.bot_token') || ! config('services.telegram.chat_id')) {
             return;
         }
-        $payload = $this->payload($order);
 
+        foreach ($this->payloads($order->loadMissing('items')) as $payload) {
+            if (! $this->sendPayload($order, $payload)) {
+                return;
+            }
+        }
+    }
+
+    private function sendPayload(Order $order, array $payload): bool
+    {
         for ($attempt = 1; $attempt <= self::MAX_ATTEMPTS; $attempt++) {
             try {
                 $message = $this->createTelegramApi()->sendMessage($payload);
@@ -35,7 +44,7 @@ class TelegramOrderNotifier
                     'telegram_message_id' => $message->messageId,
                 ]);
 
-                return;
+                return true;
             } catch (TelegramResponseException $exception) {
                 if ($attempt < self::MAX_ATTEMPTS && $this->shouldRetry($exception->getHttpStatusCode())) {
                     continue;
@@ -48,7 +57,7 @@ class TelegramOrderNotifier
                     'status' => $exception->getHttpStatusCode(),
                 ]);
 
-                return;
+                return false;
             } catch (Throwable $exception) {
                 if ($attempt < self::MAX_ATTEMPTS) {
                     continue;
@@ -61,9 +70,11 @@ class TelegramOrderNotifier
                     'exception' => $exception::class,
                 ]);
 
-                return;
+                return false;
             }
         }
+
+        return false;
     }
 
     protected function createTelegramApi(): Api
@@ -84,21 +95,114 @@ class TelegramOrderNotifier
         return $statusCode === null || $statusCode === 429 || $statusCode >= 500;
     }
 
-    private function payload(Order $order): array
+    private function payloads(Order $order): array
     {
-        return [
+        return array_map(fn (string $message) => [
             'chat_id' => config('services.telegram.chat_id'),
-            'text' => $this->buildMessage($order),
+            'text' => $message,
             'parse_mode' => 'HTML',
             'disable_web_page_preview' => true,
-        ];
+        ], $this->splitMessage($order));
     }
 
     private function buildMessage(Order $order): string
     {
-        // The reference is pseudonymous. Customer details remain in the protected admin.
-        return "<b>Comanda noua</b>\n<b>Număr:</b> ".$this->escape($order->order_number)
-            ."\nConsultați detaliile în panoul de administrare securizat.";
+        $items = $order->items
+            ->map(fn (OrderItem $item) => $this->buildItemLine($item, $order->locale, $order->currency))
+            ->implode("\n");
+
+        $lines = [
+            '<b>Comanda noua</b>',
+            '<b>Număr:</b> '.$this->escape($order->order_number),
+            '<b>Client:</b> '.$this->escape($order->customer_name),
+            '<b>Telefon:</b> '.$this->escape($order->customer_phone),
+            '<b>Email:</b> '.$this->escape($order->customer_email ?: '—'),
+            '<b>Adresă:</b> '.$this->escape($this->formatAddress($order)),
+            '<b>Plată:</b> '.$this->escape(strtoupper($order->payment_method)),
+            '<b>Total:</b> '.$this->formatMoney((float) $order->total).' '.$this->escape($order->currency),
+            '<b>Limbă:</b> '.$this->escape(strtoupper($order->locale)),
+            '',
+            '<b>Produse:</b>',
+            $items !== '' ? $items : '—',
+        ];
+
+        if (filled($order->note)) {
+            $lines[] = '';
+            $lines[] = '<b>Notă client:</b> '.$this->escape((string) $order->note);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function buildItemLine(OrderItem $item, string $locale, string $currency): string
+    {
+        $name = $item->getTranslation('product_name', $locale, false)
+            ?: $item->getTranslation('product_name', 'ro', false)
+            ?: $item->sku
+            ?: 'Produs fără nume';
+
+        $line = '• '.$this->escape($name).' x'.$item->quantity.' - '.$this->formatMoney((float) $item->total_price).' '.$this->escape($currency);
+
+        if (! empty($item->sku)) {
+            $line .= ' (SKU: '.$this->escape((string) $item->sku).')';
+        }
+
+        return $line;
+    }
+
+    private function formatAddress(Order $order): string
+    {
+        return implode(', ', array_filter([
+            $order->city,
+            trim($order->street.' '.$order->street_number),
+            $order->postal_code,
+        ], fn (?string $part) => filled($part)));
+    }
+
+    private function formatMoney(float $amount): string
+    {
+        return number_format($amount, 2, '.', '');
+    }
+
+    private function splitMessage(Order $order): array
+    {
+        $messages = [];
+        $current = '';
+        $header = "<b>Comanda noua</b>\n<b>Număr:</b> ".$this->escape($order->order_number);
+
+        foreach (explode("\n", $this->buildMessage($order)) as $line) {
+            // Keep HTML tags and entities intact. Split unusually long values as plain text.
+            $parts = $this->messageLength($line) > 3500
+                ? array_map($this->escape(...), mb_str_split($this->plainText($line), 1700))
+                : [$line];
+
+            foreach ($parts as $part) {
+                $candidate = $current === '' ? $part : $current."\n".$part;
+
+                // Telegram limits each message to 4096 characters after parsing entities.
+                if ($this->messageLength($candidate) > 4000) {
+                    $messages[] = $current;
+                    $current = $header."\n".$part;
+                } else {
+                    $current = $candidate;
+                }
+            }
+        }
+
+        $messages[] = $current;
+
+        return $messages;
+    }
+
+    private function plainText(string $message): string
+    {
+        return html_entity_decode(strip_tags($message), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    private function messageLength(string $message): int
+    {
+        // Count UTF-16 units conservatively, including emoji represented by surrogate pairs.
+        return intdiv(strlen(mb_convert_encoding($this->plainText($message), 'UTF-16LE', 'UTF-8')), 2);
     }
 
     private function escape(string $value): string

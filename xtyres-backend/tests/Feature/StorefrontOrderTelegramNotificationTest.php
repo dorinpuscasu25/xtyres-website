@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Support\TelegramOrderNotifier;
 use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Psr\Http\Message\ResponseInterface;
 use Telegram\Bot\HttpClients\HttpClientInterface;
@@ -90,12 +93,22 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
         $this->assertSame('HTML', $data['parse_mode'] ?? null);
         $this->assertTrue($data['disable_web_page_preview'] ?? false);
         $this->assertStringContainsString('Comanda noua', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('+37360000000', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('ion@example.com', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('Ștefan cel Mare', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('Sunați înainte', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('Ion Popescu', (string) ($data['text'] ?? ''));
-        $this->assertStringNotContainsString('TEST-ORDER-001', (string) ($data['text'] ?? ''));
+        $this->assertSame(implode("\n", [
+            '<b>Comanda noua</b>',
+            '<b>Număr:</b> '.$response->json('order.orderNumber'),
+            '<b>Client:</b> Ion Popescu',
+            '<b>Telefon:</b> +37360000000',
+            '<b>Email:</b> ion@example.com',
+            '<b>Adresă:</b> Chișinău, Ștefan cel Mare 10A, MD-2001',
+            '<b>Plată:</b> CASH',
+            '<b>Total:</b> 3000.00 MDL',
+            '<b>Limbă:</b> RO',
+            '',
+            '<b>Produse:</b>',
+            '• Baterie Test 70Ah x2 - 3000.00 MDL (SKU: TEST-ORDER-001)',
+            '',
+            '<b>Notă client:</b> Sunați înainte de livrare',
+        ]), $data['text'] ?? null);
     }
 
     public function test_order_is_still_created_when_telegram_returns_an_error(): void
@@ -156,6 +169,121 @@ class StorefrontOrderTelegramNotificationTest extends TestCase
             'customer_first_name' => 'Ana',
             'customer_last_name' => 'Ionescu',
         ]);
+    }
+
+    public function test_order_details_are_escaped_and_optional_fields_and_translations_are_supported(): void
+    {
+        $httpClient = new RecordingTelegramHttpClient([
+            ['body' => ['ok' => true, 'result' => ['message_id' => 1]]],
+        ]);
+        $notifier = $this->notifierWithClient($httpClient);
+        $order = $this->notificationOrder([
+            'locale' => 'ru',
+            'customer_first_name' => 'Ion <admin>',
+            'customer_last_name' => 'Popescu & Fiu',
+            'street' => 'Strada <principală>',
+            'note' => 'Sună & confirmă <ora>',
+        ]);
+        $order->setRelation('items', new Collection([
+            new OrderItem([
+                'product_name' => ['ro' => 'Anvelopă RO', 'ru' => 'Шина <тест> & комплект'],
+                'sku' => 'SKU<&>',
+                'quantity' => 2,
+                'total_price' => 3000,
+            ]),
+            new OrderItem([
+                'product_name' => ['ro' => 'Produs doar în română'],
+                'quantity' => 1,
+                'total_price' => 0,
+            ]),
+        ]));
+
+        $notifier->sendNewOrderNotification($order);
+
+        $this->assertCount(1, $httpClient->requests);
+        $text = $httpClient->requests[0]['options']['form_params']['text'];
+        $this->assertStringContainsString('<b>Client:</b> Ion &lt;admin&gt; Popescu &amp; Fiu', $text);
+        $this->assertStringContainsString('<b>Email:</b> —', $text);
+        $this->assertStringContainsString('<b>Adresă:</b> Chișinău, Strada &lt;principală&gt; 10A', $text);
+        $this->assertStringContainsString('<b>Limbă:</b> RU', $text);
+        $this->assertStringContainsString('• Шина &lt;тест&gt; &amp; комплект x2 - 3000.00 MDL (SKU: SKU&lt;&amp;&gt;)', $text);
+        $this->assertStringContainsString('• Produs doar în română x1 - 0.00 MDL', $text);
+        $this->assertStringContainsString('<b>Notă client:</b> Sună &amp; confirmă &lt;ora&gt;', $text);
+
+        $order->note = null;
+        $notifier->sendNewOrderNotification($order);
+        $this->assertStringNotContainsString('Notă client:', $httpClient->requests[1]['options']['form_params']['text']);
+    }
+
+    public function test_long_orders_are_sent_in_complete_messages_within_the_telegram_limit(): void
+    {
+        $httpClient = new RecordingTelegramHttpClient([
+            ['body' => ['ok' => true, 'result' => ['message_id' => 1]]],
+        ]);
+        $order = $this->notificationOrder(['note' => str_repeat('Livrare 🚗 & <confirmare> ', 70)]);
+        $items = [];
+
+        for ($i = 1; $i <= 50; $i++) {
+            $items[] = new OrderItem([
+                'product_name' => ['ro' => 'Anvelopă '.$i.' '.str_repeat('🚗 & <test> ', 12)],
+                'sku' => 'SKU-'.$i,
+                'quantity' => 2,
+                'total_price' => 3000,
+            ]);
+        }
+
+        $order->setRelation('items', new Collection($items));
+        $this->notifierWithClient($httpClient)->sendNewOrderNotification($order);
+
+        $this->assertGreaterThan(1, count($httpClient->requests));
+        $messages = array_map(fn (array $request) => $request['options']['form_params']['text'], $httpClient->requests);
+
+        foreach ($messages as $message) {
+            $plainText = html_entity_decode(strip_tags($message), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $length = intdiv(strlen(mb_convert_encoding($plainText, 'UTF-16LE', 'UTF-8')), 2);
+            $this->assertLessThanOrEqual(4096, $length);
+            $this->assertStringContainsString('<b>Număr:</b> '.$order->order_number, $message);
+        }
+
+        $allMessages = implode("\n", $messages);
+
+        for ($i = 1; $i <= 50; $i++) {
+            $this->assertSame(1, substr_count($allMessages, '(SKU: SKU-'.$i.')'));
+        }
+
+        $this->assertStringContainsString(htmlspecialchars($order->note, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $allMessages);
+    }
+
+    private function notifierWithClient(HttpClientInterface $httpClient): TelegramOrderNotifier
+    {
+        return new class($httpClient) extends TelegramOrderNotifier
+        {
+            public function __construct(private readonly HttpClientInterface $httpClient) {}
+
+            protected function resolveHttpClientHandler(): ?HttpClientInterface
+            {
+                return $this->httpClient;
+            }
+        };
+    }
+
+    private function notificationOrder(array $attributes = []): Order
+    {
+        return new Order(array_merge([
+            'order_number' => 'XT-20261217-00168',
+            'locale' => 'ro',
+            'customer_first_name' => 'Ion',
+            'customer_last_name' => 'Popescu',
+            'customer_phone' => '+37360000000',
+            'customer_email' => null,
+            'city' => 'Chișinău',
+            'street' => 'Ștefan cel Mare',
+            'street_number' => '10A',
+            'postal_code' => null,
+            'payment_method' => 'cash',
+            'currency' => 'MDL',
+            'total' => 3000,
+        ], $attributes));
     }
 
     private function createProduct(): Product
@@ -219,7 +347,7 @@ final class RecordingTelegramHttpClient implements HttpClientInterface
             'is_async_request' => $isAsyncRequest,
         ];
 
-        $response = $this->responses[$this->responseIndex] ?? end($this->responses);
+        $response = $this->responses[min($this->responseIndex, count($this->responses) - 1)] ?? [];
         $this->responseIndex++;
 
         return new Response(

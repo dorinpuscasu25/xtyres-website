@@ -1,4 +1,4 @@
-export const PRIVACY_VERSION = '2026-12-04.1';
+export const PRIVACY_VERSION = '2026-12-17.1';
 export const PRIVACY_STORAGE_KEY = 'xtyres.privacy.v1';
 export const PREFERENCE_LIFETIME = 180 * 24 * 60 * 60 * 1000;
 export const MARKETING_CHANNELS = ['sms', 'phone', 'whatsapp', 'viber'] as const;
